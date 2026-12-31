@@ -630,8 +630,6 @@
                         from FormSubmit — click the link to activate.)
    2) whatsappNumber : your WhatsApp Business number in international format,
                        digits only, no "+" or spaces. e.g. "2348012345678"
-
-   3) ACCESS BATCH FILE
    ======================================================================== */
 const CONFIG = {
   ownerEmail: "Chiomaadebayoent@gmail.com",
@@ -805,7 +803,7 @@ function buildWhatsAppMessage(d) {
 }
 
 async function sendEmailViaFormSubmit(d) {
-  if (!emailReady) return "skipped"; // owner has not set a real email yet
+  if (!emailReady) return "skipped";
   const payload = {
     "Your Name": d.name,
     "Phone Number": d.phone,
@@ -828,11 +826,12 @@ async function sendEmailViaFormSubmit(d) {
       body: JSON.stringify(payload),
       signal: ctrl.signal
     });
-    clearTimeout(timer);
-    return res.ok ? "sent" : "failed";
+    const result = await res.json();
+    return res.ok && result.success !== false && result.success !== "false" ? "sent" : "failed";
   } catch (err) {
-    clearTimeout(timer);
     return "failed";
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -848,17 +847,19 @@ form.addEventListener("submit", async (e) => {
   submitBtn.disabled = true;
   submitBtnText.innerHTML = '<span class="spinner"></span>&nbsp; Sending your registration…';
 
-  const emailStatus = await sendEmailViaFormSubmit(d);
   const waUrl = whatsappUrl(buildWhatsAppMessage(d));
   lastWhatsAppUrl = waUrl;
 
-  // Open WhatsApp Business with all details pre-filled (user presses Send).
+  // Open WhatsApp immediately within the user gesture so popup blockers are less likely to stop it.
   window.open(waUrl, "_blank");
+
+  // Send the email in parallel with the client's WhatsApp handoff.
+  const emailStatus = await sendEmailViaFormSubmit(d);
 
   $("#successTitle").textContent = "Thank you, " + d.name.split(" ")[0] + " — registration received!";
   $("#successMsg").textContent =
     (emailStatus === "sent"
-      ? "Your details have been sent to our team by email. "
+      ? "FormSubmit accepted your details for email delivery. "
       : emailStatus === "failed"
         ? "Your details are ready — if the email could not be delivered, WhatsApp below still reaches our team. "
         : "WhatsApp has opened with your registration details. ") +
